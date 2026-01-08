@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  /* Flash vert (léger) */
+  @keyframes barOkFlash {
+    0%   { opacity: 0; transform: scale(1); }
+    10%  { opacity: 1; transform: scale(1); }
+    60%  { opacity: 1; transform: scale(1.01); }
+    100% { opacity: 0; transform: scale(1.02); }
+  }
+
+  .ok-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    z-index: 60;
+  }
+
+  .ok-overlay.show {
+    display: block;
+  }
+
+  .ok-overlay .backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.60);
+  }
+
+  .ok-overlay .flash {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at center, rgba(16,185,129,.55), rgba(0,0,0,0) 65%),
+      linear-gradient(90deg, rgba(16,185,129,.45), rgba(34,197,94,.45));
+    mix-blend-mode: screen;
+    opacity: 0;
+  }
+
+  /* Flash à chaque ouverture */
+  .ok-overlay.show .flash {
+    animation: barOkFlash 1.2s ease-in-out infinite;  }
+</style>
+
+<div class="flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Poste Bar</h1>
+    <p class="mt-1 text-zinc-300">Clique une zone pour alerter le DJ.</p>
+  </div>
+
+  <div id="status" class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm text-zinc-300">
+    Statut : prêt
+  </div>
+</div>
+
+<!-- Grille des zones -->
+<div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+  <!-- VIP -->
+  <button class="tableBtn p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition text-left"
+          data-table="VIP">
+    <div class="flex items-center gap-4">
+      <div class="text-5xl">👑</div>
+      <div>
+        <div class="text-sm text-zinc-400">Zone</div>
+        <div class="mt-1 text-3xl font-black tracking-tight">VIP</div>
+      </div>
+    </div>
+  </button>
+
+  <!-- ULTRA VIP -->
+  <button class="tableBtn p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition text-left"
+          data-table="ULTRA VIP">
+    <div class="flex items-center gap-4">
+      <div class="text-5xl">💎</div>
+      <div>
+        <div class="text-sm text-zinc-400">Zone</div>
+        <div class="mt-1 text-3xl font-black tracking-tight">ULTRA VIP</div>
+      </div>
+    </div>
+  </button>
+
+  <!-- PREMIUM GAUCHE -->
+  <button class="tableBtn p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition text-left"
+          data-table="PREMIUM GAUCHE">
+    <div class="flex items-center gap-4">
+      <div class="text-5xl">🅿️⬅️</div>
+      <div>
+        <div class="text-sm text-zinc-400">Zone</div>
+        <div class="mt-1 text-3xl font-black tracking-tight">PREMIUM GAUCHE</div>
+      </div>
+    </div>
+  </button>
+
+  <!-- PREMIUM DROIT -->
+  <button class="tableBtn p-8 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition text-left"
+          data-table="PREMIUM DROIT">
+    <div class="flex items-center gap-4">
+      <div class="text-5xl">🅿️➡️</div>
+      <div>
+        <div class="text-sm text-zinc-400">Zone</div>
+        <div class="mt-1 text-3xl font-black tracking-tight">PREMIUM DROIT</div>
+      </div>
+    </div>
+  </button>
+
+</div>
+
+<!-- Modal -->
+<div id="modal" class="fixed inset-0 hidden items-center justify-center p-5">
+  <div class="absolute inset-0 bg-black/70"></div>
+  <div class="relative w-full max-w-xl rounded-3xl bg-zinc-950/85 border border-white/10 p-6">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="text-sm text-zinc-400">Envoi bouteille</div>
+        <div id="tableTitle" class="text-2xl font-semibold">Zone</div>
+      </div>
+      <button id="close" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10">
+        Fermer
+      </button>
+    </div>
+
+    <div class="mt-5 grid gap-4">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm text-zinc-300">Nom (optionnel)</label>
+          <input id="name" class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none" placeholder="Ex : Kevin">
+        </div>
+        <div>
+          <label class="text-sm text-zinc-300">Montant (optionnel)</label>
+          <input id="amount" class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none" placeholder="Ex : 180€">
+        </div>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <div class="text-sm text-zinc-300">Musique ?</div>
+            <div class="text-xs text-zinc-400">Si oui, écris la demande.</div>
+          </div>
+          <div class="flex gap-2">
+            <button id="no" class="px-4 py-2 rounded-xl bg-white text-zinc-950 font-semibold">Non</button>
+            <button id="yes" class="px-4 py-2 rounded-xl bg-white/10 border border-white/10 font-semibold">Oui</button>
+          </div>
+        </div>
+        <input id="music" disabled class="mt-3 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none disabled:opacity-50"
+               placeholder="Ex : Freed From Desire…">
+      </div>
+
+      <button id="send" class="w-full py-5 rounded-2xl bg-emerald-400 text-zinc-950 font-semibold text-lg active:scale-95">
+        Envoyer au DJ
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ Overlay OK DJ (reste affiché, fermeture manuelle) -->
+<div id="okOverlay" class="ok-overlay">
+  <div class="backdrop"></div>
+  <div class="flash"></div>
+
+  <div class="relative h-full w-full flex items-center justify-center p-6">
+    <div class="w-full max-w-xl rounded-[2rem] bg-zinc-950/80 border border-emerald-400/30 p-8 text-center">
+      <div class="text-6xl">✅</div>
+      <div class="mt-4 text-3xl font-black tracking-tight">DJ PRÊT</div>
+      <div id="okOverlayTable" class="mt-2 text-lg text-zinc-200"></div>
+
+      <button id="okOverlayBtn"
+        class="mt-6 w-full py-6 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-2xl active:scale-95">
+        OK
+      </button>
+
+      <div class="mt-3 text-center text-xs text-zinc-400">
+        Appuie sur OK pour fermer.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+  localStorage.setItem("role", "bar");
+
+  socket.on("connect", () => {
+    socket.emit("join_role", { role: "bar" });
+  });
+
+  const status = document.getElementById("status");
+  const modal = document.getElementById("modal");
+  const tableTitle = document.getElementById("tableTitle");
+  const closeBtn = document.getElementById("close");
+
+  const nameEl = document.getElementById("name");
+  const amountEl = document.getElementById("amount");
+  const noBtn = document.getElementById("no");
+  const yesBtn = document.getElementById("yes");
+  const musicEl = document.getElementById("music");
+  const sendBtn = document.getElementById("send");
+
+  const okOverlay = document.getElementById("okOverlay");
+  const okOverlayTable = document.getElementById("okOverlayTable");
+  const okOverlayBtn = document.getElementById("okOverlayBtn");
+
+  let selectedTable = "";
+  let musicRequested = false;
+
+  function setMusic(yes) {
+    musicRequested = yes;
+    if (yes) {
+      yesBtn.className = "px-4 py-2 rounded-xl bg-white text-zinc-950 font-semibold";
+      noBtn.className  = "px-4 py-2 rounded-xl bg-white/10 border border-white/10 font-semibold";
+      musicEl.disabled = false;
+      musicEl.focus();
+    } else {
+      noBtn.className  = "px-4 py-2 rounded-xl bg-white text-zinc-950 font-semibold";
+      yesBtn.className = "px-4 py-2 rounded-xl bg-white/10 border border-white/10 font-semibold";
+      musicEl.value = "";
+      musicEl.disabled = true;
+    }
+  }
+
+  function openModal(table) {
+    selectedTable = table;
+    tableTitle.textContent = table;
+    nameEl.value = "";
+    amountEl.value = "";
+    setMusic(false);
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeModal() {
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  document.querySelectorAll(".tableBtn").forEach(b => b.onclick = () => openModal(b.dataset.table));
+  closeBtn.onclick = closeModal;
+
+  noBtn.onclick = () => setMusic(false);
+  yesBtn.onclick = () => setMusic(true);
+
+  sendBtn.onclick = () => {
+    status.textContent = "Statut : en attente DJ…";
+    status.className = "px-4 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/30 text-sm text-amber-200";
+
+    socket.emit("bar_send_request", {
+      table: selectedTable,
+      name: nameEl.value,
+      amount: amountEl.value,
+      music_requested: musicRequested,
+      music_text: musicEl.value
+    });
+
+    closeModal();
+  };
+
+  function showDjOk(tableName) {
+    okOverlayTable.textContent = tableName ? `Zone : ${tableName}` : "";
+    okOverlay.classList.add("show");
+  }
+
+  function hideDjOk() {
+    okOverlay.classList.remove("show");
+  }
+
+  okOverlayBtn.addEventListener("click", hideDjOk);
+
+  // Optionnel : cliquer le fond (backdrop) ferme aussi
+  okOverlay.addEventListener("click", (e) => {
+    if (e.target.classList.contains("backdrop")) hideDjOk();
+  });
+
+  socket.on("bar_request_ack", (req) => {
+    status.textContent = `DJ prêt ✅ (${req.table})`;
+    status.className = "px-4 py-2 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-sm text-emerald-200";
+
+    // ✅ gros feedback visuel (reste affiché)
+    showDjOk(req.table);
+
+    if (navigator.vibrate) navigator.vibrate([140, 70, 140]);
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ title or "ENVOIE BOUTEILLE - THE BLOOM NIGHT CLUB 2.0" }}</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js" integrity="sha384-mkQ3/7FUtcGyoppY6bz/PORYoGqOl7/aSUMn2ymDOJcapfS6PHqxhRTMh1RR0Q6+" crossorigin="anonymous"></script>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950 text-zinc-100">
+  <div class="max-w-6xl mx-auto px-5 py-6">
+    <header class="flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center">🍾</div>
+        <div>
+          <div class="text-lg font-semibold tracking-tight">ENVOIE BOUTEILLE - THE BLOOM NIGHT CLUB 2.0</div>
+          <div class="text-xs text-zinc-400">Bar ↔ DJ</div>
+        </div>
+      </div>
+
+      <nav class="flex gap-2">
+        <a href="/bar" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm">Bar</a>
+        <a href="/stock" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm">Stock</a>
+        <a href="/" id="changeRoleLink"
+          class="text-sm text-zinc-300 hover:text-white px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+          Changer de poste
+        </a>
+
+        <script>
+          // Efface le rôle avant de revenir à l’accueil
+          document.addEventListener("DOMContentLoaded", () => {
+            const link = document.getElementById("changeRoleLink");
+            if (!link) return;
+            link.addEventListener("click", () => {
+              localStorage.removeItem("role");
+            });
+          });
+        </script>
+      </nav>
+    </header>
+
+    <main class="mt-6">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

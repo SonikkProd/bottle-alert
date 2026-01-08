@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  /* Flash de l'écran (boucle tant que l'alerte est ouverte) */
+  @keyframes djFlashLoop {
+    0%, 100% { opacity: 0; }
+    10% { opacity: .75; }
+    20% { opacity: 0; }
+    35% { opacity: .65; }
+    45% { opacity: 0; }
+    60% { opacity: .55; }
+    70% { opacity: 0; }
+  }
+
+  /* Pulse de la carte */
+  @keyframes djPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+
+  /* Wiggle léger (attire l'oeil) */
+  @keyframes djWiggle {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
+  .flash-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at center, rgba(255,255,255,.22), rgba(0,0,0,0) 60%),
+      linear-gradient(90deg, rgba(16,185,129,.28), rgba(239,68,68,.28));
+    mix-blend-mode: screen;
+    opacity: 0;
+  }
+
+  .flash-on {
+    animation: djFlashLoop 1.25s ease-in-out infinite;
+  }
+
+  .pulse-on {
+    animation: djPulse 0.95s ease-in-out infinite;
+  }
+
+  .wiggle-on {
+    animation: djWiggle .6s ease-in-out 1;
+  }
+</style>
+
+<div class="flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Poste DJ</h1>
+    <p class="mt-1 text-zinc-300">Alerte plein écran quand le bar envoie une table.</p>
+  </div>
+
+  <div id="conn" class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm text-zinc-300">
+    Connexion : …
+  </div>
+</div>
+
+<div class="mt-6 grid lg:grid-cols-2 gap-4">
+  <!-- Dernière alerte -->
+  <div class="p-6 rounded-3xl bg-white/5 border border-white/10">
+    <div class="text-sm text-zinc-400">Dernière alerte</div>
+    <div id="last" class="mt-2 text-xl font-semibold">Aucune</div>
+    <div id="lastDetails" class="mt-2 text-sm text-zinc-300"></div>
+  </div>
+
+  <!-- Historique -->
+  <div class="p-6 rounded-3xl bg-white/5 border border-white/10">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div>
+        <div class="text-sm text-zinc-400">Historique des envois</div>
+        <div class="text-lg font-semibold">Nom • Montant • Date/Heure</div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="refreshHistory"
+          class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+          Actualiser
+        </button>
+        <button id="clearHistory"
+          class="px-4 py-2 rounded-2xl bg-red-500/20 border border-red-400/30 text-red-200 hover:bg-red-500/25 text-sm">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <div id="historyList" class="mt-4 grid gap-2"></div>
+  </div>
+</div>
+
+<!-- Overlay Alerte -->
+<div id="overlay" class="fixed inset-0 hidden">
+  <div class="absolute inset-0 bg-black/85"></div>
+
+  <!-- Couche flash -->
+  <div id="flashLayer" class="flash-layer"></div>
+
+  <div class="relative h-full w-full flex items-center justify-center p-6">
+    <div id="alertCard" class="w-full max-w-2xl rounded-[2rem] bg-zinc-950/75 border border-white/10 p-7">
+      <div class="text-xs uppercase tracking-widest text-amber-300/80">Alerte Envoi Bouteille</div>
+
+      <!-- Badge alerte -->
+      <div class="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/20 border border-red-400/30 text-red-200 font-bold tracking-widest">
+        ⚠️ ALERTE
+      </div>
+
+      <div id="table" class="mt-3 text-5xl font-black tracking-tight">Table</div>
+
+      <div class="mt-6 p-4 rounded-2xl bg-white/5 border border-white/10 text-zinc-200">
+        <div class="text-xs text-zinc-400">Infos (optionnelles)</div>
+        <div id="infos" class="mt-2 text-lg"></div>
+      </div>
+
+      <button id="ok" class="mt-6 w-full py-6 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-2xl active:scale-95">
+        OK
+      </button>
+
+      <div class="mt-3 text-center text-xs text-zinc-400">
+        OK → confirmation envoyée au Bar.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+  localStorage.setItem("role", "dj");
+
+  const conn = document.getElementById("conn");
+  const overlay = document.getElementById("overlay");
+  const flashLayer = document.getElementById("flashLayer");
+  const alertCard = document.getElementById("alertCard");
+
+  const tableEl = document.getElementById("table");
+  const infosEl = document.getElementById("infos");
+  const lastEl = document.getElementById("last");
+  const lastDetails = document.getElementById("lastDetails");
+  const okBtn = document.getElementById("ok");
+
+  const refreshHistory = document.getElementById("refreshHistory");
+  const clearHistory = document.getElementById("clearHistory");
+  const historyList = document.getElementById("historyList");
+
+  let currentReq = null;
+
+  // ✅ Re-join room à chaque connexion (plus fiable sur iPad / Wi-Fi)
+  socket.on("connect", () => {
+    conn.textContent = "Connexion : OK ✅";
+    socket.emit("join_role", { role: "dj" });
+
+    // ✅ Demander l'historique une fois connecté
+    socket.emit("history_get", { limit: 200 });
+
+  });
+
+  socket.on("disconnect", () => {
+    conn.textContent = "Connexion : NON ❌";
+  });
+
+  function esc(s){
+    return (s||"").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[c]));
+  }
+
+  function formatInfos(req){
+    const parts = [];
+    if (req.name) parts.push(`Nom : <b>${esc(req.name)}</b>`);
+    if (req.amount) parts.push(`Montant : <b>${esc(req.amount)}</b>`);
+    if (req.music_requested) {
+      parts.push(`Musique : <b>Oui</b>${req.music_text ? " — <b>"+esc(req.music_text)+"</b>" : ""}`);
+    } else {
+      parts.push(`Musique : <b>Non</b>`);
+    }
+    return parts.join("<br>");
+  }
+
+  // Format date/heure lisible (timezone appareil DJ)
+  function formatDateTime(iso){
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleString(undefined, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function startVisualAlert(){
+    flashLayer.classList.add("flash-on");
+    alertCard.classList.add("pulse-on");
+
+    // retrigger wiggle
+    alertCard.classList.remove("wiggle-on");
+    void alertCard.offsetWidth;
+    alertCard.classList.add("wiggle-on");
+  }
+
+  function stopVisualAlert(){
+    flashLayer.classList.remove("flash-on");
+    alertCard.classList.remove("pulse-on", "wiggle-on");
+  }
+
+  // Alerte live
+  socket.on("dj_new_request", (req) => {
+    currentReq = req;
+
+    tableEl.textContent = req.table;
+    infosEl.innerHTML = formatInfos(req);
+
+    lastEl.textContent = req.table;
+    lastDetails.innerHTML = formatInfos(req);
+
+    overlay.classList.remove("hidden");
+
+    // Vibrations
+    if (navigator.vibrate) navigator.vibrate([200,100,200,100,300]);
+
+    // Effets visuels
+    startVisualAlert();
+
+    // Rafraîchit l’historique après une nouvelle demande
+    socket.emit("history_get", { limit: 200 });
+
+    // Petit bip (si autorisé par le navigateur)
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.value = 0.08;
+      o.start();
+      setTimeout(() => { o.stop(); ctx.close(); }, 220);
+    } catch(e) {}
+  });
+
+  okBtn.onclick = () => {
+    if (!currentReq) return;
+    socket.emit("dj_ack_request", { id: currentReq.id });
+
+    stopVisualAlert();
+    overlay.classList.add("hidden");
+    currentReq = null;
+  };
+
+  // Historique
+  function renderHistory(items){
+    if (!items || !items.length) {
+      historyList.innerHTML = `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Aucun envoi enregistré.
+        </div>
+      `;
+      return;
+    }
+
+    historyList.innerHTML = items.map(it => `
+      <div class="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 flex-wrap">
+        <div class="min-w-[220px]">
+          <div class="text-xs text-zinc-400">Nom</div>
+          <div class="text-base font-semibold">${esc(it.name || "—")}</div>
+        </div>
+
+        <div class="min-w-[140px]">
+          <div class="text-xs text-zinc-400">Montant</div>
+          <div class="text-base font-semibold">${esc(it.amount || "—")}</div>
+        </div>
+
+        <div class="min-w-[170px]">
+          <div class="text-xs text-zinc-400">Date / Heure</div>
+          <div class="text-base font-semibold">${esc(formatDateTime(it.created_at) || "—")}</div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  socket.on("history_state", (data) => {
+    renderHistory((data && data.items) ? data.items : []);
+  });
+
+  refreshHistory.onclick = () => socket.emit("history_get", { limit: 200 });
+
+  clearHistory.onclick = () => {
+    if (!confirm("Effacer tout l’historique ?")) return;
+    socket.emit("history_clear");
+  };
+</script>
+
+{% endblock %}

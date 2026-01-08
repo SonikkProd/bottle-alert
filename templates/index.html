@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="min-h-[60vh] flex flex-col items-center justify-center gap-6">
+
+  <h1 class="text-3xl font-black tracking-tight">Choisir un poste</h1>
+  <p class="text-zinc-300">Accès sécurisé par code PIN</p>
+
+  <div class="grid sm:grid-cols-2 gap-4 w-full max-w-md">
+    <button id="barBtn"
+      class="py-6 rounded-3xl bg-white text-zinc-950 font-black text-xl active:scale-95">
+      Poste BAR
+    </button>
+
+    <button id="djBtn"
+      class="py-6 rounded-3xl bg-white/10 border border-white/10 font-black text-xl active:scale-95">
+      Poste DJ
+    </button>
+  </div>
+</div>
+
+<!-- MODAL PIN -->
+<div id="pinModal" class="fixed inset-0 hidden items-center justify-center p-6">
+  <div class="absolute inset-0 bg-black/80"></div>
+
+  <div class="relative w-full max-w-sm rounded-[2rem] bg-zinc-950/90 border border-white/10 p-6">
+    <div class="text-center">
+      <div class="text-xs uppercase tracking-widest text-zinc-400">Sécurité</div>
+      <div class="mt-2 text-2xl font-black">Code PIN</div>
+      <p class="mt-1 text-zinc-300">Entrez le code à 4 chiffres</p>
+    </div>
+
+    <!-- Pastilles -->
+    <div class="mt-6 flex items-center justify-center gap-3">
+      <div class="pinDot h-5 w-5 rounded-full bg-white/10 border border-white/10"></div>
+      <div class="pinDot h-5 w-5 rounded-full bg-white/10 border border-white/10"></div>
+      <div class="pinDot h-5 w-5 rounded-full bg-white/10 border border-white/10"></div>
+      <div class="pinDot h-5 w-5 rounded-full bg-white/10 border border-white/10"></div>
+    </div>
+
+    <div id="pinError" class="mt-4 hidden text-center text-red-400 font-semibold">
+      Code incorrect
+    </div>
+
+    <!-- Clavier -->
+    <div class="mt-6 grid grid-cols-3 gap-3 select-none">
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="1">1</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="2">2</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="3">3</button>
+
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="4">4</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="5">5</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="6">6</button>
+
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="7">7</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="8">8</button>
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="9">9</button>
+
+      <!-- Row bottom -->
+      <button id="pinBack"
+        class="py-5 rounded-2xl bg-white/5 border border-white/10 text-xl font-bold active:scale-95">
+        ⌫
+      </button>
+
+      <button class="pinKey py-5 rounded-2xl bg-white/5 border border-white/10 text-2xl font-black active:scale-95" data-k="0">0</button>
+
+      <button id="pinClear"
+        class="py-5 rounded-2xl bg-white/5 border border-white/10 text-xl font-bold active:scale-95">
+        Clear
+      </button>
+    </div>
+
+    <button id="pinConfirm"
+      class="mt-5 w-full py-5 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-lg active:scale-95">
+      Valider
+    </button>
+
+    <button id="pinCancel"
+      class="mt-3 w-full py-4 rounded-2xl bg-white/5 border border-white/10 text-zinc-100 font-semibold active:scale-95">
+      Annuler
+    </button>
+  </div>
+</div>
+
+<script>
+  const barBtn = document.getElementById("barBtn");
+  const djBtn = document.getElementById("djBtn");
+  const pinModal = document.getElementById("pinModal");
+  const pinError = document.getElementById("pinError");
+  const pinConfirm = document.getElementById("pinConfirm");
+  const pinCancel = document.getElementById("pinCancel");
+  const pinBack = document.getElementById("pinBack");
+  const pinClear = document.getElementById("pinClear");
+  const pinDots = Array.from(document.querySelectorAll(".pinDot"));
+  const pinKeys = Array.from(document.querySelectorAll(".pinKey"));
+
+  let selectedRole = null;
+  let pin = "";
+
+  function openPin(role){
+    selectedRole = role;
+    pin = "";
+    pinError.classList.add("hidden");
+    renderDots();
+    pinModal.classList.remove("hidden");
+    pinModal.classList.add("flex");
+  }
+
+  function closePin(){
+    pinModal.classList.add("hidden");
+    pinModal.classList.remove("flex");
+    selectedRole = null;
+    pin = "";
+  }
+
+  function renderDots(){
+    pinDots.forEach((dot, idx) => {
+      if (idx < pin.length) {
+        dot.className = "pinDot h-5 w-5 rounded-full bg-emerald-400 border border-emerald-200/20";
+      } else {
+        dot.className = "pinDot h-5 w-5 rounded-full bg-white/10 border border-white/10";
+      }
+    });
+  }
+
+  async function submitPin(){
+    if (pin.length !== 4) return;
+
+    try {
+      const res = await fetch("/check-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin })
+      });
+
+      if (!res.ok) throw new Error("bad pin");
+
+      localStorage.setItem("role", selectedRole);
+      window.location.href = "/" + selectedRole;
+    } catch {
+      pinError.classList.remove("hidden");
+      if (navigator.vibrate) navigator.vibrate([100,50,100]);
+      pin = "";
+      renderDots();
+    }
+  }
+
+  function addDigit(d){
+    if (pin.length >= 4) return;
+    pin += d;
+    pinError.classList.add("hidden");
+    renderDots();
+    if (pin.length === 4) submitPin();
+  }
+
+  pinKeys.forEach(btn => {
+    btn.addEventListener("click", () => addDigit(btn.dataset.k));
+  });
+
+  pinBack.addEventListener("click", () => {
+    if (!pin.length) return;
+    pin = pin.slice(0, -1);
+    renderDots();
+  });
+
+  pinClear.addEventListener("click", () => {
+    pin = "";
+    renderDots();
+  });
+
+  pinConfirm.addEventListener("click", submitPin);
+  pinCancel.addEventListener("click", closePin);
+
+  barBtn.onclick = () => openPin("bar");
+  djBtn.onclick = () => openPin("dj");
+
+  // (Optionnel) auto redirect si déjà un rôle mémorisé
+  const saved = localStorage.getItem("role");
+  if (saved === "bar") window.location.href = "/bar";
+  if (saved === "dj") window.location.href = "/dj";
+</script>
+{% endblock %}
