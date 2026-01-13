@@ -1,0 +1,24 @@
+# Fichiers d'environnement (SECRETS)
+.env
+
+# Base de donnees
+*.db
+*.sqlite
+*.sqlite3
+data.db
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

@@ -12,25 +12,27 @@
 
 <body class="min-h-screen bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950 text-zinc-100">
   <div class="max-w-6xl mx-auto px-5 py-6">
-    <header class="flex items-center justify-between gap-4">
+    <header class="flex items-center justify-between gap-4 flex-wrap">
       <div class="flex items-center gap-3">
         <div class="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center">🍾</div>
         <div>
-          <div class="text-lg font-semibold tracking-tight">ENVOIE BOUTEILLE - THE BLOOM NIGHT CLUB 2.0</div>
+          <div class="text-lg font-semibold tracking-tight">THE BLOOM NIGHT CLUB 2.0</div>          
           <div class="text-xs text-zinc-400">Bar ↔ DJ</div>
         </div>
       </div>
 
-      <nav class="flex gap-2">
-        <a href="/bar" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm">Bar</a>
-        <a href="/stock" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm">Stock</a>
-        <a href="/" id="changeRoleLink"
+      <nav class="flex gap-2 flex-wrap">
+        <a href="/bar" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10">🍾 <strong>ENVOI BOUTEILLE</strong></a>
+        <a href="/dj" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10">🎧 <strong>DJ</strong></a>
+        <a href="/stock" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10">📜 <strong>STOCK</strong></a>
+        <a href="/salle" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm hover:bg-white/10">🌺 <STRONG>PLAN DE SALLE</STRONG></a>
+        <!-- <a href="/admin" class="px-3 py-2 rounded-xl bg-purple-500/20 border border-purple-400/30 text-purple-200 text-sm hover:bg-purple-500/30">Admin</a> -->
+        <!-- <a href="/" id="changeRoleLink"
           class="text-sm text-zinc-300 hover:text-white px-3 py-2 rounded-xl bg-white/5 border border-white/10">
-          Changer de poste
-        </a>
+          <strong>Changer de poste</strong>
+        </a> -->
 
         <script>
-          // Efface le rôle avant de revenir à l’accueil
           document.addEventListener("DOMContentLoaded", () => {
             const link = document.getElementById("changeRoleLink");
             if (!link) return;

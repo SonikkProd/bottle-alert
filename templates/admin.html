@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Administration</h1>
+    <p class="mt-1 text-zinc-300">Historique des connexions et statistiques</p>
+  </div>
+
+  <div class="flex gap-2">
+    <button id="refreshLogs"
+      class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+      Actualiser
+    </button>
+    <button id="clearLogs"
+      class="px-4 py-2 rounded-2xl bg-red-500/20 border border-red-400/30 text-red-200 hover:bg-red-500/25 text-sm">
+      Clear
+    </button>
+  </div>
+</div>
+
+<!-- Statistiques -->
+<div class="mt-6 grid lg:grid-cols-3 gap-4">
+  <div class="p-6 rounded-3xl bg-white/5 border border-white/10">
+    <div class="text-xs text-zinc-400">Total connexions</div>
+    <div id="totalConnections" class="mt-2 text-3xl font-black">—</div>
+  </div>
+
+  <div class="p-6 rounded-3xl bg-emerald-500/20 border border-emerald-400/30">
+    <div class="text-xs text-emerald-300">Connexions réussies</div>
+    <div id="successConnections" class="mt-2 text-3xl font-black text-emerald-200">—</div>
+  </div>
+
+  <div class="p-6 rounded-3xl bg-red-500/20 border border-red-400/30">
+    <div class="text-xs text-red-300">Tentatives échouées</div>
+    <div id="failedConnections" class="mt-2 text-3xl font-black text-red-200">—</div>
+  </div>
+</div>
+
+<!-- Historique des connexions -->
+<div class="mt-6 p-6 rounded-3xl bg-white/5 border border-white/10">
+  <div class="text-sm text-zinc-400 mb-4">Historique des connexions</div>
+  <div id="logsList" class="grid gap-3"></div>
+</div>
+
+<script>
+  const socket = io();
+  
+  const refreshLogs = document.getElementById("refreshLogs");
+  const clearLogs = document.getElementById("clearLogs");
+  const logsList = document.getElementById("logsList");
+  const totalConnections = document.getElementById("totalConnections");
+  const successConnections = document.getElementById("successConnections");
+  const failedConnections = document.getElementById("failedConnections");
+
+  function esc(s){
+    return (s||"").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[c]));
+  }
+
+  function formatDateTime(iso){
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleString(undefined, {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit"
+    });
+  }
+
+  function renderLogs(logs){
+    if (!logs || !logs.length) {
+      logsList.innerHTML = `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Aucune connexion enregistrée.
+        </div>
+      `;
+      totalConnections.textContent = "0";
+      successConnections.textContent = "0";
+      failedConnections.textContent = "0";
+      return;
+    }
+
+    // Statistiques
+    const total = logs.length;
+    const success = logs.filter(l => l.success).length;
+    const failed = total - success;
+
+    totalConnections.textContent = total;
+    successConnections.textContent = success;
+    failedConnections.textContent = failed;
+
+    // Liste
+    logsList.innerHTML = logs.map(log => {
+      const statusClass = log.success 
+        ? "bg-emerald-500/20 border-emerald-400/30 text-emerald-200" 
+        : "bg-red-500/20 border-red-400/30 text-red-200";
+      const statusText = log.success ? "✓ Succès" : "✗ Échec";
+      
+      return `
+        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 flex-wrap">
+          <div class="min-w-[120px]">
+            <div class="text-xs text-zinc-400">Rôle</div>
+            <div class="text-base font-semibold uppercase">${esc(log.role)}</div>
+          </div>
+
+          <div class="min-w-[100px]">
+            <div class="text-xs text-zinc-400">Statut</div>
+            <div class="inline-flex px-3 py-1 rounded-full ${statusClass} text-sm font-semibold">
+              ${statusText}
+            </div>
+          </div>
+
+          <div class="min-w-[140px]">
+            <div class="text-xs text-zinc-400">IP</div>
+            <div class="text-sm font-mono">${esc(log.ip_address)}</div>
+          </div>
+
+          <div class="min-w-[180px]">
+            <div class="text-xs text-zinc-400">Date / Heure</div>
+            <div class="text-sm font-semibold">${esc(formatDateTime(log.created_at))}</div>
+          </div>
+
+          <div class="flex-1 min-w-[200px]">
+            <div class="text-xs text-zinc-400">User Agent</div>
+            <div class="text-xs text-zinc-500 truncate">${esc(log.user_agent)}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  socket.on("admin_access_logs_state", (data) => {
+    renderLogs((data && data.logs) ? data.logs : []);
+  });
+
+  refreshLogs.onclick = () => socket.emit("admin_get_access_logs", { limit: 100 });
+
+  clearLogs.onclick = () => {
+    if (!confirm("Effacer tout l'historique des connexions ?")) return;
+    socket.emit("admin_clear_access_logs");
+  };
+
+  // Charger au démarrage
+  socket.on("connect", () => {
+    socket.emit("admin_get_access_logs", { limit: 100 });
+  });
+</script>
+
+{% endblock %}

@@ -1,0 +1,544 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+  .tblBtn { transition: transform .08s ease; }
+  .tblBtn:active { transform: scale(.98); }
+
+  @keyframes pulseSoft {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+  }
+  .pulse { animation: pulseSoft 1s ease-in-out infinite; }
+
+  /* Timer UI */
+  .chip{
+    display:inline-flex; align-items:center; gap:.5rem;
+    padding:.45rem .75rem; border-radius:999px;
+    font-weight:900; letter-spacing:.06em;
+    font-size:.72rem; text-transform:uppercase;
+    border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.06);
+  }
+  .chip-green{ background:rgba(16,185,129,.18); border-color:rgba(16,185,129,.28); color:rgba(167,243,208,.95); }
+  .chip-red{ background:rgba(239,68,68,.18); border-color:rgba(239,68,68,.28); color:rgba(254,202,202,.95); }
+
+  .progressWrap{
+    height:10px; border-radius:999px;
+    background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.10);
+    overflow:hidden;
+  }
+  .progressBar{
+    height:100%; width:0%;
+    border-radius:999px;
+    background:linear-gradient(90deg, rgba(16,185,129,.95), rgba(34,197,94,.95));
+  }
+  .progressBarRed{
+    background:linear-gradient(90deg, rgba(239,68,68,.95), rgba(248,113,113,.95));
+  }
+
+  .timerBig{
+    font-weight:950; font-size:1.35rem;
+    line-height:1; letter-spacing:-.02em;
+  }
+  .timerSub{ font-size:.8rem; color:rgba(228,228,231,.85); }
+
+  .sectionCard{
+    padding: 1.1rem;
+    border-radius: 1.5rem;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.10);
+  }
+
+  /* Plan modal */
+  .planOverlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    z-index: 70;
+  }
+  .planOverlay.show { display: block; }
+  .planOverlay .backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+  }
+</style>
+
+<div class="flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Salle</h1>
+    <p class="mt-1 text-zinc-300">Tables par sections + timer chicha (1h).</p>
+  </div>
+
+  <div class="flex gap-2">
+    <!-- ✅ NOUVEAU : bouton plan -->
+    <button id="openPlan"
+      class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+      🗺️ Plan de salle
+    </button>
+
+    <button id="refresh"
+      class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+      Actualiser
+    </button>
+
+    <button id="addBtn"
+      class="px-4 py-2 rounded-2xl bg-emerald-400 text-zinc-950 font-semibold text-sm active:scale-95">
+      + Ajouter une table
+    </button>
+  </div>
+</div>
+
+<!-- Sections -->
+<div id="sectionsWrap" class="mt-6 grid gap-4"></div>
+
+<!-- ✅ MODAL PLAN DE SALLE -->
+<div id="planOverlay" class="planOverlay">
+  <div class="backdrop"></div>
+
+  <div class="relative h-full w-full flex items-center justify-center p-4">
+    <div class="w-full max-w-5xl rounded-3xl bg-zinc-950/90 border border-white/10 overflow-hidden">
+      <div class="flex items-center justify-between gap-3 p-4 border-b border-white/10">
+        <div>
+          <div class="text-sm text-zinc-400">Plan de salle</div>
+          <div class="text-lg font-semibold text-white">Référence rapide</div>
+        </div>
+
+        <button id="closePlan"
+          class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+          Fermer
+        </button>
+      </div>
+
+      <!-- ✅ Remplace le fichier par le tien dans /static -->
+      <!-- Exemple : static/plan_salle.jpg -->
+      <div class="p-3 bg-black/40">
+        <img id="planImg"
+          src="{{ url_for('static', filename='plan-salle.jpg') }}"
+          alt="Plan de salle"
+          class="w-full h-auto rounded-2xl border border-white/10">
+      </div>
+
+      <!-- <div class="p-4 text-xs text-zinc-400">
+        Astuce : mets ton fichier dans <b>/static/plan_salle.jpg</b> (tu peux changer le nom dans le code).
+      </div> -->
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TABLE -->
+<div id="modal" class="fixed inset-0 hidden items-center justify-center p-5">
+  <div class="absolute inset-0 bg-black/70"></div>
+
+  <div class="relative w-full max-w-xl rounded-3xl bg-zinc-950/85 border border-white/10 p-6">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="text-sm text-zinc-400">Table</div>
+        <div id="mTitle" class="text-2xl font-black">—</div>
+        <div id="mSection" class="mt-2 text-sm text-zinc-300"></div>
+        <div id="mTimer" class="mt-2 text-sm text-zinc-300"></div>
+      </div>
+
+      <button id="close" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10">
+        Fermer
+      </button>
+    </div>
+
+    <div class="mt-5 grid gap-3">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <button id="toggleOcc"
+          class="py-5 rounded-2xl bg-white/10 border border-white/10 font-black text-lg active:scale-95">
+          Basculer Libre / Occupée
+        </button>
+
+        <button id="deleteTable"
+          class="py-5 rounded-2xl bg-red-500/20 border border-red-400/30 text-red-200 font-black text-lg active:scale-95">
+          Supprimer la table
+        </button>
+      </div>
+
+      <!-- Section select -->
+      <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+        <div class="text-sm text-zinc-300 font-semibold">Section</div>
+        <select id="sectionSelect"
+          class="mt-2 w-full px-4 py-4 rounded-2xl bg-white/5 border border-white/10 outline-none text-lg">
+          <option>Carré VIP</option>
+          <option>Table Premium</option>
+          <option>Table Classique</option>
+        </select>
+
+        <button id="saveSection"
+          class="mt-3 w-full py-5 rounded-2xl bg-white/10 border border-white/10 text-zinc-100 font-black text-lg active:scale-95">
+          Enregistrer la section
+        </button>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="text-sm text-zinc-300 font-semibold">Timer chicha</div>
+            <div class="text-xs text-zinc-400">Durée par défaut : 1h (modifiable).</div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="minutes" type="number" min="1" max="360" value="60"
+              class="w-28 px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base" />
+            <div class="text-sm text-zinc-300">min</div>
+          </div>
+        </div>
+
+        <div class="mt-3 grid sm:grid-cols-2 gap-3">
+          <button id="startTimer"
+            class="py-5 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-lg active:scale-95">
+            Démarrer
+          </button>
+
+          <button id="stopTimer"
+            class="py-5 rounded-2xl bg-white/10 border border-white/10 text-zinc-100 font-black text-lg active:scale-95">
+            Stop / Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AJOUT -->
+<div id="addModal" class="fixed inset-0 hidden items-center justify-center p-5">
+  <div class="absolute inset-0 bg-black/70"></div>
+  <div class="relative w-full max-w-xl rounded-3xl bg-zinc-950/85 border border-white/10 p-6">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="text-sm text-zinc-400">Ajouter une table</div>
+        <div class="text-xl font-semibold">Nom + section</div>
+      </div>
+      <button id="addClose" class="px-3 py-2 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10">
+        Fermer
+      </button>
+    </div>
+
+    <input id="newName"
+      class="mt-5 w-full px-4 py-4 rounded-2xl bg-white/5 border border-white/10 outline-none text-lg"
+      placeholder="Ex : Table 12 / Carré 3 / VIP 2" />
+
+    <select id="newSection"
+      class="mt-3 w-full px-4 py-4 rounded-2xl bg-white/5 border border-white/10 outline-none text-lg">
+      <option>Carré VIP</option>
+      <option>Table Premium</option>
+      <option selected>Table Classique</option>
+    </select>
+
+    <button id="addSave"
+      class="mt-4 w-full py-5 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-lg active:scale-95">
+      Ajouter
+    </button>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+  localStorage.setItem("role", "salle");
+
+  socket.on("connect", () => {
+    socket.emit("join_role", { role: "salle" });
+    socket.emit("salle_get");
+  });
+
+  const refresh = document.getElementById("refresh");
+  const addBtn = document.getElementById("addBtn");
+  const sectionsWrap = document.getElementById("sectionsWrap");
+
+  // ✅ Plan
+  const openPlan = document.getElementById("openPlan");
+  const planOverlay = document.getElementById("planOverlay");
+  const closePlan = document.getElementById("closePlan");
+
+  const modal = document.getElementById("modal");
+  const close = document.getElementById("close");
+  const mTitle = document.getElementById("mTitle");
+  const mSection = document.getElementById("mSection");
+  const mTimer = document.getElementById("mTimer");
+
+  const toggleOcc = document.getElementById("toggleOcc");
+  const deleteTable = document.getElementById("deleteTable");
+
+  const sectionSelect = document.getElementById("sectionSelect");
+  const saveSection = document.getElementById("saveSection");
+
+  const minutesEl = document.getElementById("minutes");
+  const startTimer = document.getElementById("startTimer");
+  const stopTimer = document.getElementById("stopTimer");
+
+  const addModal = document.getElementById("addModal");
+  const addClose = document.getElementById("addClose");
+  const newName = document.getElementById("newName");
+  const newSection = document.getElementById("newSection");
+  const addSave = document.getElementById("addSave");
+
+  let state = { tables: [], sections: ["Carré VIP", "Table Premium", "Table Classique"] };
+  let active = null;
+  let tick = null;
+
+  function esc(s){
+    return (s||"").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[c]));
+  }
+
+  function parseIso(iso){
+    if (!iso) return null;
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function fmtClock(ms){
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    const h = Math.floor(m / 60);
+    const mm = m % 60;
+    if (h > 0) return `${h}h ${String(mm).padStart(2,"0")}m`;
+    return `${mm}m ${String(s).padStart(2,"0")}s`;
+  }
+
+  function timerInfo(t){
+    const start = parseIso(t.hookah_started_at);
+    const end   = parseIso(t.hookah_end_at);
+    if (!start || !end) return { active:false };
+
+    const now = Date.now();
+    const endMs = end.getTime();
+    const startMs = start.getTime();
+
+    const totalMs = Math.max(1, endMs - startMs);
+    const remainMs = endMs - now;
+
+    const expired = remainMs <= 0;
+    const pctLeft = Math.max(0, Math.min(1, remainMs / totalMs));
+    const pctDone = 1 - pctLeft;
+
+    return { active:true, expired, remainMs, pctDone };
+  }
+
+  function renderModalTimer(){
+    if (!active) { mTimer.textContent = ""; return; }
+    const info = timerInfo(active);
+    if (!info.active) { mTimer.textContent = "Timer chicha : aucun"; return; }
+    mTimer.textContent = info.expired
+      ? "Timer chicha : ⏱ Terminé (à récupérer)"
+      : "Timer chicha : ⏱ " + fmtClock(info.remainMs);
+  }
+
+  function openModal(t){
+    active = t;
+    mTitle.textContent = t.name;
+    mSection.textContent = `Section : ${t.section || "Table Classique"}`;
+    sectionSelect.value = (t.section || "Table Classique");
+    renderModalTimer();
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeModal(){
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+    active = null;
+  }
+
+  function openAdd(){
+    newName.value = "";
+    newSection.value = "Table Classique";
+    addModal.classList.remove("hidden");
+    addModal.classList.add("flex");
+    setTimeout(() => newName.focus(), 100);
+  }
+
+  function closeAdd(){
+    addModal.classList.add("hidden");
+    addModal.classList.remove("flex");
+  }
+
+  function groupBySection(tables){
+    const sections = state.sections || ["Carré VIP", "Table Premium", "Table Classique"];
+    const groups = {};
+    sections.forEach(s => groups[s] = []);
+    (tables || []).forEach(t => {
+      const sec = sections.includes(t.section) ? t.section : "Table Classique";
+      groups[sec].push(t);
+    });
+    sections.forEach(s => groups[s].sort((a,b) => (a.name||"").localeCompare(b.name||"")));
+    return { sections, groups };
+  }
+
+  function render(){
+    const tables = (state.tables || []).slice();
+    if (!tables.length) {
+      sectionsWrap.innerHTML = `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Aucune table. Ajoute-en une.
+        </div>
+      `;
+      return;
+    }
+
+    const { sections, groups } = groupBySection(tables);
+
+    sectionsWrap.innerHTML = sections.map(sec => {
+      const list = groups[sec] || [];
+      const grid = list.length ? `
+        <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          ${list.map(t => {
+            const occupied = !!t.occupied;
+            const info = timerInfo(t);
+            const hasTimer = info.active;
+            const danger = hasTimer && info.expired;
+
+            const base = occupied
+              ? "bg-emerald-500/20 border-emerald-400/30"
+              : "bg-red-500/20 border-red-400/30";
+
+            const txt = occupied ? "text-emerald-200" : "text-red-200";
+
+            let timerBlock = `<div class="mt-3 text-sm text-zinc-200">⏱ —</div>`;
+            let pulse = "";
+
+            if (hasTimer) {
+              const chipClass = danger ? "chip chip-red" : "chip chip-green";
+              const chipText  = danger ? "FIN !" : "CHICHA";
+              const icon      = danger ? "⚠️" : "🔥";
+              const clock     = danger ? "Terminé" : fmtClock(info.remainMs);
+
+              const pct = Math.round((info.pctDone || 0) * 100);
+              const barClass = danger ? "progressBar progressBarRed" : "progressBar";
+              if (danger) pulse = "pulse";
+
+              timerBlock = `
+                <div class="mt-3 flex items-center justify-between gap-2">
+                  <div class="${chipClass}">${icon} ${chipText}</div>
+                  <div class="timerBig">${clock}</div>
+                </div>
+                <div class="mt-3 progressWrap">
+                  <div class="${barClass}" style="width:${pct}%"></div>
+                </div>
+                <div class="mt-2 timerSub">${danger ? "Récupérer la chicha + caution" : "Compteur en cours"}</div>
+              `;
+            }
+
+            return `
+              <button class="tblBtn ${pulse} p-5 rounded-3xl border ${base} text-left"
+                onclick="openTable(${t.id})">
+                <div class="text-xs uppercase tracking-widest ${txt}">${occupied ? "Occupée" : "Libre"}</div>
+                <div class="mt-2 text-2xl font-black tracking-tight text-white">${esc(t.name)}</div>
+                ${timerBlock}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : `
+        <div class="mt-4 p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Aucune table dans cette section.
+        </div>
+      `;
+
+      return `
+        <div class="sectionCard">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <div class="text-xs uppercase tracking-widest text-zinc-400">Section</div>
+              <div class="text-xl font-black">${esc(sec)}</div>
+            </div>
+            <div class="text-sm text-zinc-300">${list.length} table(s)</div>
+          </div>
+          ${grid}
+        </div>
+      `;
+    }).join("");
+  }
+
+  window.openTable = (id) => {
+    const t = (state.tables || []).find(x => x.id === id);
+    if (!t) return;
+    openModal(t);
+  };
+
+  function syncActiveFromState(){
+    if (!active) return;
+    const fresh = (state.tables || []).find(x => x.id === active.id);
+    if (fresh) active = fresh;
+    if (active) {
+      mSection.textContent = `Section : ${active.section || "Table Classique"}`;
+      sectionSelect.value = (active.section || "Table Classique");
+    }
+    renderModalTimer();
+  }
+
+  socket.on("salle_state", (s) => {
+    state = s || { tables: [], sections: ["Carré VIP", "Table Premium", "Table Classique"] };
+    render();
+    syncActiveFromState();
+  });
+
+  function startTick(){
+    if (tick) clearInterval(tick);
+    tick = setInterval(() => {
+      render();
+      syncActiveFromState();
+    }, 1000);
+  }
+  startTick();
+
+  refresh.onclick = () => socket.emit("salle_get");
+  addBtn.onclick = openAdd;
+  close.onclick = closeModal;
+
+  toggleOcc.onclick = () => {
+    if (!active) return;
+    socket.emit("salle_set_occupied", { id: active.id });
+  };
+
+  deleteTable.onclick = () => {
+    if (!active) return;
+    if (!confirm(`Supprimer la table "${active.name}" ?`)) return;
+    socket.emit("salle_delete_table", { id: active.id });
+    closeModal();
+  };
+
+  saveSection.onclick = () => {
+    if (!active) return;
+    socket.emit("salle_set_section", { id: active.id, section: sectionSelect.value });
+  };
+
+  startTimer.onclick = () => {
+    if (!active) return;
+    const minutes = parseInt(minutesEl.value || "60", 10);
+    socket.emit("salle_hookah_start", { id: active.id, minutes: isNaN(minutes) ? 60 : minutes });
+  };
+
+  stopTimer.onclick = () => {
+    if (!active) return;
+    socket.emit("salle_hookah_stop", { id: active.id });
+  };
+
+  addClose.onclick = closeAdd;
+
+  addSave.onclick = () => {
+    const name = (newName.value || "").trim();
+    const section = newSection.value;
+    if (!name) return;
+    socket.emit("salle_add_table", { name, section });
+    closeAdd();
+  };
+
+  // ✅ Plan handlers
+  openPlan.onclick = () => planOverlay.classList.add("show");
+  closePlan.onclick = () => planOverlay.classList.remove("show");
+  planOverlay.addEventListener("click", (e) => {
+    if (e.target.classList.contains("backdrop")) planOverlay.classList.remove("show");
+  });
+
+  socket.emit("salle_get");
+</script>
+
+{% endblock %}

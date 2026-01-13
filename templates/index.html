@@ -26,7 +26,7 @@
     <div class="text-center">
       <div class="text-xs uppercase tracking-widest text-zinc-400">Sécurité</div>
       <div class="mt-2 text-2xl font-black">Code PIN</div>
-      <p class="mt-1 text-zinc-300">Entrez le code à 4 chiffres</p>
+      <p class="mt-1 text-zinc-300">Entrez le code à 6 chiffres</p>
     </div>
 
     <!-- Pastilles -->
@@ -94,7 +94,7 @@
   const pinKeys = Array.from(document.querySelectorAll(".pinKey"));
 
   let selectedRole = null;
-  let pin = "";
+  let pin = ""; // pour test rapide, à vider ensuite
 
   function openPin(role){
     selectedRole = role;
@@ -129,7 +129,7 @@
       const res = await fetch("/check-pin", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin })
+        body: JSON.stringify({ pin, role: selectedRole })
       });
 
       if (!res.ok) throw new Error("bad pin");
