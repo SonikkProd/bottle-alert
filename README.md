@@ -491,4 +491,113 @@ Pour toute question ou suggestion : contact@thebloom.club
 
 ---
 
+# Bottle Alert
+
+**Description**  
+Bottle Alert est une application web développée avec Flask, permettant la gestion et la visualisation des stocks, des salles, et d'autres fonctionnalités liées à la gestion d'un bar ou d'une salle événementielle.
+
+---
+
+## Fonctionnalités
+
+- **Gestion des stocks** : Interface pour gérer les stocks de produits.
+- **Gestion des salles** : Visualisation et gestion des plans de salle.
+- **Sockets en temps réel** : Utilisation de Flask-SocketIO pour des mises à jour en temps réel.
+- **Sécurité** : Utilisation de clés secrètes et de variables d'environnement pour sécuriser l'application.
+
+---
+
+## Structure du Projet
+
+### Fichiers principaux
+
+- **app.py** : Contient la logique principale de l'application Flask.
+- **requirements.txt** : Liste des dépendances nécessaires pour exécuter le projet.
+
+### Répertoires
+
+- **templates/** : Contient les fichiers HTML pour les différentes pages de l'application.
+  - `admin.html` : Interface d'administration.
+  - `bar.html` : Gestion des bars.
+  - `base.html` : Template de base pour les autres pages.
+  - `dj.html` : Page dédiée aux DJs.
+  - `index.html` : Page d'accueil.
+  - `salle.html` : Gestion des salles.
+  - `stock.html` : Gestion des stocks.
+  - `stock_fx.html` : Gestion avancée des stocks.
+- **static/assets/** : Contient les ressources statiques comme les images.
+  - `plan-salle.jpg` : Plan de salle utilisé dans l'application.
+
+---
+
+## Installation
+
+1. Clonez le dépôt :
+   ```bash
+   git clone <url-du-repo>
+   cd bottle-alert
+   ```
+
+2. Installez les dépendances :
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+3. Configurez les variables d'environnement :
+   - Créez un fichier `.env` à la racine du projet.
+   - Ajoutez les variables suivantes :
+     ```
+     SECRET_KEY=<votre_clé_secrète>
+     APP_PIN=<votre_code_pin>
+     ```
+
+4. Lancez l'application :
+   ```bash
+   python app.py
+   ```
+
+5. Accédez à l'application dans votre navigateur à l'adresse : `http://127.0.0.1:5000`.
+
+---
+
+## Technologies Utilisées
+
+- **Backend** : Flask, Flask-SocketIO
+- **Frontend** : HTML, CSS (via les templates Jinja2)
+- **Base de données** : SQLAlchemy
+- **Autres** :
+  - `eventlet` pour la gestion des sockets.
+  - `dotenv` pour la gestion des variables d'environnement.
+
+---
+
+## Dépendances
+
+Les principales dépendances sont listées dans [requirements.txt](requirements.txt). Voici quelques-unes des plus importantes :
+
+- Flask==3.0.3
+- Flask-SocketIO==5.3.6
+- SQLAlchemy
+- eventlet
+- python-dotenv
+
+---
+
+## Contribution
+
+1. Forkez le projet.
+2. Créez une branche pour votre fonctionnalité :
+   ```bash
+   git checkout -b ma-fonctionnalite
+   ```
+3. Faites vos modifications et soumettez une Pull Request.
+
+---
+
+## Auteur
+
+Développé par **[Votre Nom ou Organisation]**.
+
+---
+
 **Bon service ! 🍾✨**
