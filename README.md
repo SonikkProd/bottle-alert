@@ -583,20 +583,9 @@ Les principales dépendances sont listées dans [requirements.txt](requirements.
 
 ---
 
-## Contribution
-
-1. Forkez le projet.
-2. Créez une branche pour votre fonctionnalité :
-   ```bash
-   git checkout -b ma-fonctionnalite
-   ```
-3. Faites vos modifications et soumettez une Pull Request.
-
----
-
 ## Auteur
 
-Développé par **[Votre Nom ou Organisation]**.
+Développé par **SonikCorp**.
 
 ---
 
