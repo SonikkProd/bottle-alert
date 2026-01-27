@@ -73,7 +73,6 @@
   </div>
 
   <div class="flex gap-2">
-    <!-- ✅ NOUVEAU : bouton plan -->
     <button id="openPlan"
       class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
       🗺️ Plan de salle
@@ -112,18 +111,12 @@
         </button>
       </div>
 
-      <!-- ✅ Remplace le fichier par le tien dans /static -->
-      <!-- Exemple : static/plan_salle.jpg -->
       <div class="p-3 bg-black/40">
         <img id="planImg"
           src="{{ url_for('static', filename='plan-salle.jpg') }}"
           alt="Plan de salle"
           class="w-full h-auto rounded-2xl border border-white/10">
       </div>
-
-      <!-- <div class="p-4 text-xs text-zinc-400">
-        Astuce : mets ton fichier dans <b>/static/plan_salle.jpg</b> (tu peux changer le nom dans le code).
-      </div> -->
     </div>
   </div>
 </div>
@@ -148,8 +141,9 @@
 
     <div class="mt-5 grid gap-3">
       <div class="grid sm:grid-cols-2 gap-3">
+        <!-- ✅ BOUTON CHANGERA DE COULEUR -->
         <button id="toggleOcc"
-          class="py-5 rounded-2xl bg-white/10 border border-white/10 font-black text-lg active:scale-95">
+          class="py-5 rounded-2xl border font-black text-lg active:scale-95">
           Basculer Libre / Occupée
         </button>
 
@@ -331,12 +325,34 @@
       : "Timer chicha : ⏱ " + fmtClock(info.remainMs);
   }
 
+  // ✅ NOUVEAU : bouton toggle couleur + texte selon état
+  function renderToggleButton(){
+    if (!active) {
+      toggleOcc.className = "py-5 rounded-2xl bg-white/10 border border-white/10 font-black text-lg active:scale-95";
+      toggleOcc.textContent = "Basculer Libre / Occupée";
+      return;
+    }
+
+    const occupied = !!active.occupied;
+
+    if (occupied) {
+      // table occupée -> bouton vert (super visible)
+      toggleOcc.className = "py-5 rounded-2xl bg-emerald-500 text-white font-black text-lg active:scale-95";
+      toggleOcc.textContent = "✅ Occupée — basculer en Libre";
+    } else {
+      // table libre -> bouton rouge
+      toggleOcc.className = "py-5 rounded-2xl bg-red-500 text-white font-black text-lg active:scale-95";
+      toggleOcc.textContent = "🟥 Libre — basculer en Occupée";
+    }
+  }
+
   function openModal(t){
     active = t;
     mTitle.textContent = t.name;
     mSection.textContent = `Section : ${t.section || "Table Classique"}`;
     sectionSelect.value = (t.section || "Table Classique");
     renderModalTimer();
+    renderToggleButton();
     modal.classList.remove("hidden");
     modal.classList.add("flex");
   }
@@ -345,6 +361,7 @@
     modal.classList.add("hidden");
     modal.classList.remove("flex");
     active = null;
+    renderToggleButton();
   }
 
   function openAdd(){
@@ -472,6 +489,7 @@
       sectionSelect.value = (active.section || "Table Classique");
     }
     renderModalTimer();
+    renderToggleButton();
   }
 
   socket.on("salle_state", (s) => {
@@ -495,6 +513,11 @@
 
   toggleOcc.onclick = () => {
     if (!active) return;
+
+    // ✅ feedback instantané (optimiste)
+    active.occupied = active.occupied ? 0 : 1;
+    renderToggleButton();
+
     socket.emit("salle_set_occupied", { id: active.id });
   };
 

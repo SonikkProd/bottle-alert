@@ -6,12 +6,23 @@
     <p class="mt-1 text-zinc-300">Catégories → Marques → Quantités (compact iPad).</p>
   </div>
 
-  <div class="flex gap-2">
+  <div class="flex gap-2 items-center">
     <button id="refresh"
       class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
       Actualiser
     </button>
+
+    <!-- ✅ NOUVEAU : fin de service -->
+    <button id="endService"
+      class="px-4 py-2 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-sm active:scale-95">
+      🧾 Fin de service
+    </button>
   </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-4 right-4 hidden z-50">
+  <div id="toastBox" class="px-4 py-3 rounded-2xl border text-sm shadow-lg"></div>
 </div>
 
 <div class="mt-6 grid lg:grid-cols-[320px_1fr] gap-4">
@@ -79,7 +90,12 @@
 
 <script>
   const socket = io();
-  socket.emit("join_role", { role: "bar" });
+  localStorage.setItem("role", "stock");
+
+  socket.on("connect", () => {
+    socket.emit("join_role", { role: "stock" });
+    socket.emit("stock_get");
+  });
 
   const refreshBtn = document.getElementById("refresh");
 
@@ -98,6 +114,11 @@
   const addItem = document.getElementById("addItem");
   const itemsList = document.getElementById("itemsList");
 
+  const endServiceBtn = document.getElementById("endService");
+
+  const toast = document.getElementById("toast");
+  const toastBox = document.getElementById("toastBox");
+
   let state = { categories: [], items: {} };
   let activeCategory = null;
 
@@ -105,6 +126,17 @@
     return (s||"").replace(/[&<>"']/g, c => ({
       "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
     }[c]));
+  }
+
+  function showToast(ok, msg){
+    toast.classList.remove("hidden");
+    toastBox.className = "px-4 py-3 rounded-2xl border text-sm shadow-lg " + (
+      ok
+        ? "bg-emerald-500/20 border-emerald-400/30 text-emerald-100"
+        : "bg-red-500/20 border-red-400/30 text-red-100"
+    );
+    toastBox.textContent = msg || (ok ? "OK" : "Erreur");
+    setTimeout(() => toast.classList.add("hidden"), 3500);
   }
 
   function setActiveCategory(cat){
@@ -180,13 +212,11 @@
           <div class="text-lg font-semibold">${esc(name)}</div>
         </div>
 
-        <!-- Quantité plus lisible mais pas énorme -->
         <div class="px-5 py-3 rounded-2xl bg-black/30 border border-white/10">
           <div class="text-xs text-zinc-400">Qté</div>
           <div class="text-4xl leading-none font-black text-white text-center">${qty}</div>
         </div>
 
-        <!-- Boutons iPad (gros mais pas géants) -->
         <div class="flex items-center gap-2">
           <button class="px-5 py-4 rounded-2xl bg-red-500/85 text-white text-2xl font-black active:scale-95"
             onclick="adjItem('${esc(cat)}','${esc(name)}',-1)">−</button>
@@ -207,8 +237,9 @@
     `).join("");
   }
 
-  // Exposées pour onclick (scope global)
+  // Exposées pour onclick
   window.selectCat = (cat) => setActiveCategory(cat);
+
   window.deleteCat = (cat) => {
     if (!confirm(`Supprimer la catégorie "${cat}" ?`)) return;
     socket.emit("stock_delete_category", { category: cat });
@@ -268,11 +299,27 @@
   search.addEventListener("input", renderItems);
   refreshBtn.addEventListener("click", () => socket.emit("stock_get"));
 
+  // ✅ FIN DE SERVICE
+  endServiceBtn.addEventListener("click", () => {
+    if (!confirm("Envoyer le récap du stock par mail ?")) return;
+
+    // Option: tu peux forcer un destinataire ici, sinon ça utilise MAIL_TO du .env
+    socket.emit("stock_end_service_email", {
+      to: "" // laisse vide pour MAIL_TO
+    });
+
+    showToast(true, "Envoi email en cours…");
+  });
+
+  socket.on("stock_end_service_result", (res) => {
+    if (!res) return;
+    showToast(!!res.ok, res.message || (res.ok ? "Email envoyé." : "Erreur email."));
+  });
+
   // Réception état stock
   socket.on("stock_state", (s) => {
     state = s || { categories: [], items: {} };
 
-    // Choisir une catégorie active automatiquement
     const saved = (localStorage.getItem("stock_active_category") || "").trim();
     if (!activeCategory) {
       if (saved && state.categories.includes(saved)) {
@@ -281,7 +328,6 @@
         setActiveCategory(state.categories[0]);
       }
     } else {
-      // si activeCategory supprimée
       if (!state.categories.includes(activeCategory)) {
         setActiveCategory(state.categories[0] || null);
       } else {

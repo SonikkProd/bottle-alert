@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="flex items-start justify-between gap-4 flex-wrap">
+  <div>
+    <h1 class="text-2xl font-semibold tracking-tight">Réservations</h1>
+    <p class="mt-1 text-zinc-300">Choisis un mois → vendredis & samedis → réserve une table existante.</p>
+  </div>
+
+  <div class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-sm text-zinc-300" id="conn">
+    Connexion : …
+  </div>
+</div>
+
+<div class="mt-6 grid lg:grid-cols-[360px_1fr] gap-4">
+  <!-- Colonne calendrier -->
+  <div class="p-5 rounded-3xl bg-white/5 border border-white/10">
+    <div class="text-sm text-zinc-400">Mois</div>
+
+    <div class="mt-3 grid grid-cols-3 gap-2" id="months"></div>
+
+    <div class="mt-5 grid grid-cols-2 gap-2">
+      <button id="prevYear" class="py-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 font-semibold">← Année</button>
+      <button id="nextYear" class="py-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 font-semibold">Année →</button>
+    </div>
+
+    <div class="mt-5 p-4 rounded-2xl bg-black/30 border border-white/10">
+      <div class="text-xs uppercase tracking-widest text-zinc-400">Sélection</div>
+      <div class="mt-1 text-lg font-black" id="pickedLabel">—</div>
+      <div class="mt-1 text-sm text-zinc-300" id="pickedInfo">Choisis un vendredi/samedi.</div>
+    </div>
+
+    <div class="mt-5">
+      <div class="text-sm text-zinc-400">Vendredis & Samedis</div>
+      <div class="mt-3 grid gap-2" id="days"></div>
+    </div>
+  </div>
+
+  <!-- Colonne réservations -->
+  <div class="p-5 rounded-3xl bg-white/5 border border-white/10">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+      <div>
+        <div class="text-sm text-zinc-400">Réservations du</div>
+        <div class="text-xl font-semibold" id="activeDateTitle">—</div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="refresh"
+          class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+          Actualiser
+        </button>
+
+        <button id="add"
+          class="px-4 py-2 rounded-2xl bg-emerald-400 text-zinc-950 font-semibold text-sm active:scale-95">
+          + Ajouter
+        </button>
+      </div>
+    </div>
+
+    <div id="list" class="mt-5 grid gap-3"></div>
+  </div>
+</div>
+
+<!-- MODAL AJOUT / UPDATE -->
+<div id="modal" class="fixed inset-0 hidden items-center justify-center p-5">
+  <div class="absolute inset-0 bg-black/70"></div>
+
+  <div class="relative w-full max-w-2xl rounded-3xl bg-zinc-950/90 border border-white/10 p-6">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <div class="text-sm text-zinc-400">Réservation</div>
+        <div class="text-2xl font-black" id="modalTitle">—</div>
+        <div class="mt-1 text-sm text-zinc-300">Astuce : si la table est déjà réservée ce jour-là, ça mettra à jour.</div>
+      </div>
+
+      <button id="close"
+        class="px-4 py-2 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-sm">
+        Fermer
+      </button>
+    </div>
+
+    <div class="mt-5 grid gap-4">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm text-zinc-300">Table</label>
+          <select id="tableSelect"
+            class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base">
+          </select>
+        </div>
+
+        <div>
+          <label class="text-sm text-zinc-300">Nombre de personnes</label>
+          <input id="pax" type="number" min="0" value="0"
+            class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base" />
+        </div>
+      </div>
+
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm text-zinc-300">Nom client</label>
+          <input id="client"
+            class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base"
+            placeholder="Ex : Kevin" />
+        </div>
+
+        <div>
+          <label class="text-sm text-zinc-300">Téléphone</label>
+          <input id="phone"
+            class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base"
+            placeholder="Ex : 06..." />
+        </div>
+      </div>
+
+      <div>
+        <label class="text-sm text-zinc-300">Note</label>
+        <input id="note"
+          class="mt-1 w-full px-4 py-3 rounded-2xl bg-white/5 border border-white/10 outline-none text-base"
+          placeholder="Ex : Bouteille, anniversaire..." />
+      </div>
+
+      <button id="save"
+        class="w-full py-5 rounded-2xl bg-emerald-400 text-zinc-950 font-black text-lg active:scale-95">
+        Enregistrer
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const socket = io();
+  localStorage.setItem("role", "reservations");
+
+  const conn = document.getElementById("conn");
+  socket.on("connect", () => {
+    conn.textContent = "Connexion : OK ✅";
+    socket.emit("join_role", { role: "reservations" });
+    socket.emit("reservations_get_tables");
+  });
+  socket.on("disconnect", () => conn.textContent = "Connexion : NON ❌");
+
+  // UI elements
+  const monthsEl = document.getElementById("months");
+  const daysEl = document.getElementById("days");
+  const pickedLabel = document.getElementById("pickedLabel");
+  const pickedInfo = document.getElementById("pickedInfo");
+
+  const activeDateTitle = document.getElementById("activeDateTitle");
+  const list = document.getElementById("list");
+
+  const prevYear = document.getElementById("prevYear");
+  const nextYear = document.getElementById("nextYear");
+  const refresh = document.getElementById("refresh");
+  const addBtn = document.getElementById("add");
+
+  const modal = document.getElementById("modal");
+  const close = document.getElementById("close");
+  const modalTitle = document.getElementById("modalTitle");
+  const tableSelect = document.getElementById("tableSelect");
+  const pax = document.getElementById("pax");
+  const client = document.getElementById("client");
+  const phone = document.getElementById("phone");
+  const note = document.getElementById("note");
+  const save = document.getElementById("save");
+
+  // State
+  const monthNames = [
+    "Janvier","Février","Mars","Avril","Mai","Juin",
+    "Juillet","Août","Septembre","Octobre","Novembre","Décembre"
+  ];
+
+  let tables = [];
+  let currentYear = new Date().getFullYear();
+  let activeMonth = new Date().getMonth();
+  let activeDate = ""; // YYYY-MM-DD
+  let reservations = [];
+
+  function esc(s){
+    return (s||"").replace(/[&<>"']/g, c => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[c]));
+  }
+
+  function ymd(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    const day = String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function isFriSat(d){
+    const w = d.getDay(); // 0=Sun ... 5=Fri 6=Sat
+    return w === 5 || w === 6;
+  }
+
+  function renderMonths(){
+    monthsEl.innerHTML = monthNames.map((m, idx) => {
+      const active = idx === activeMonth;
+      return `
+        <button class="py-3 rounded-2xl border text-sm font-semibold ${
+          active ? "bg-white text-zinc-950 border-white" : "bg-white/5 border-white/10 hover:bg-white/10"
+        }" onclick="setMonth(${idx})">
+          ${m}
+        </button>
+      `;
+    }).join("");
+  }
+
+  window.setMonth = (idx) => {
+    activeMonth = idx;
+    activeDate = "";
+    activeDateTitle.textContent = "—";
+    pickedLabel.textContent = `${monthNames[activeMonth]} ${currentYear}`;
+    pickedInfo.textContent = "Choisis un vendredi/samedi.";
+    renderMonths();
+    renderDays();
+    renderList([]);
+  };
+
+  function renderDays(){
+    const first = new Date(currentYear, activeMonth, 1);
+    const last = new Date(currentYear, activeMonth + 1, 0);
+
+    const items = [];
+    for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
+      if (!isFriSat(d)) continue;
+      const label = d.toLocaleDateString(undefined, { weekday: "long", day: "2-digit", month: "long" });
+      const dateStr = ymd(d);
+      const active = dateStr === activeDate;
+
+      items.push(`
+        <button class="p-4 rounded-2xl border text-left ${
+          active ? "bg-emerald-500/20 border-emerald-400/30" : "bg-white/5 border-white/10 hover:bg-white/10"
+        }" onclick="pickDate('${dateStr}', '${esc(label)}')">
+          <div class="text-xs uppercase tracking-widest text-zinc-400">${d.getDay()===5 ? "Vendredi" : "Samedi"}</div>
+          <div class="mt-1 text-lg font-black text-white">${esc(label)}</div>
+        </button>
+      `);
+    }
+
+    daysEl.innerHTML = items.length ? items.join("") : `
+      <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+        Aucun vendredi/samedi sur ce mois (bizarre 😅).
+      </div>
+    `;
+  }
+
+  window.pickDate = (dateStr, label) => {
+    activeDate = dateStr;
+    activeDateTitle.textContent = label;
+    pickedLabel.textContent = label;
+    pickedInfo.textContent = "Ajoute des réservations sur les tables existantes.";
+    renderDays();
+    socket.emit("reservations_get_for_date", { date: activeDate });
+  };
+
+  function renderTableOptions(){
+    if (!tables.length) {
+      tableSelect.innerHTML = `<option value="">Aucune table</option>`;
+      return;
+    }
+
+    // Group by section
+    const sections = ["Carré VIP","Table Premium","Table Classique"];
+    const bySec = {};
+    sections.forEach(s => bySec[s] = []);
+    tables.forEach(t => {
+      const sec = sections.includes(t.section) ? t.section : "Table Classique";
+      bySec[sec].push(t);
+    });
+
+    tableSelect.innerHTML = sections.map(sec => {
+      const arr = bySec[sec] || [];
+      if (!arr.length) return "";
+      return `
+        <optgroup label="${esc(sec)}">
+          ${arr.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}
+        </optgroup>
+      `;
+    }).join("");
+  }
+
+  function renderList(items){
+    reservations = items || [];
+
+    if (!activeDate) {
+      list.innerHTML = `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Choisis un vendredi ou samedi à gauche.
+        </div>
+      `;
+      return;
+    }
+
+    if (!reservations.length) {
+      list.innerHTML = `
+        <div class="p-4 rounded-2xl bg-black/30 border border-white/10 text-sm text-zinc-300">
+          Aucune réservation sur cette date.
+        </div>
+      `;
+      return;
+    }
+
+    list.innerHTML = reservations.map(r => `
+      <div class="p-4 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-between gap-3 flex-wrap">
+        <div class="min-w-[240px]">
+          <div class="text-xs uppercase tracking-widest text-zinc-400">${esc(r.table_section)} • Table</div>
+          <div class="mt-1 text-xl font-black text-white">${esc(r.table_name)}</div>
+        </div>
+
+        <div class="min-w-[220px]">
+          <div class="text-xs text-zinc-400">Client</div>
+          <div class="text-lg font-semibold">${esc(r.client_name || "—")}</div>
+          <div class="text-sm text-zinc-300">${esc(r.phone || "")}</div>
+        </div>
+
+        <div class="min-w-[140px]">
+          <div class="text-xs text-zinc-400">Personnes</div>
+          <div class="text-3xl font-black">${r.pax || 0}</div>
+        </div>
+
+        <div class="flex-1 min-w-[240px]">
+          <div class="text-xs text-zinc-400">Note</div>
+          <div class="text-sm text-zinc-200">${esc(r.note || "—")}</div>
+        </div>
+
+        <div class="flex gap-2">
+          <button class="px-4 py-3 rounded-2xl bg-red-500/20 border border-red-400/30 text-red-200 hover:bg-red-500/25 font-semibold"
+            onclick="delRes('${r.id}')">
+            Supprimer
+          </button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  window.delRes = (id) => {
+    if (!confirm("Supprimer cette réservation ?")) return;
+    socket.emit("reservations_delete", { id, date: activeDate });
+  };
+
+  function openModal(){
+    if (!activeDate) {
+      alert("Choisis une date (vendredi/samedi) avant.");
+      return;
+    }
+    modalTitle.textContent = `Réserver pour ${activeDate}`;
+    pax.value = "0";
+    client.value = "";
+    phone.value = "";
+    note.value = "";
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+  }
+
+  function closeModal(){
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+
+  // Events
+  prevYear.onclick = () => { currentYear -= 1; renderMonths(); renderDays(); };
+  nextYear.onclick = () => { currentYear += 1; renderMonths(); renderDays(); };
+  refresh.onclick = () => {
+    if (!activeDate) return;
+    socket.emit("reservations_get_for_date", { date: activeDate });
+  };
+  addBtn.onclick = openModal;
+  close.onclick = closeModal;
+
+  save.onclick = () => {
+    const tableId = parseInt(tableSelect.value || "0", 10);
+    if (!tableId) { alert("Choisis une table."); return; }
+
+    socket.emit("reservations_add", {
+      date: activeDate,
+      table_id: tableId,
+      client_name: client.value,
+      phone: phone.value,
+      pax: parseInt(pax.value || "0", 10),
+      note: note.value
+    });
+
+    closeModal();
+  };
+
+  // Socket incoming
+  socket.on("reservations_tables_state", (data) => {
+    tables = (data && data.tables) ? data.tables : [];
+    renderTableOptions();
+  });
+
+  socket.on("reservations_state", (data) => {
+    const date = (data && data.date) ? data.date : activeDate;
+    const items = (data && data.items) ? data.items : [];
+    if (date && date !== activeDate) activeDate = date;
+    renderList(items);
+  });
+
+  // Init UI
+  pickedLabel.textContent = `${monthNames[activeMonth]} ${currentYear}`;
+  renderMonths();
+  renderDays();
+  renderList([]);
+</script>
+
+{% endblock %}
