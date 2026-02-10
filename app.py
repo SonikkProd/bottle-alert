@@ -553,8 +553,17 @@ def history_clear():
 # -----------------------
 # SOCKET : STOCK
 # -----------------------
+# -----------------------
+# SOCKET : STOCK (persisté)
+# -----------------------
+def emit_stock_state_to_all():
+    state = get_stock_state()
+    socketio.emit("stock_state", state, room="bar")
+    socketio.emit("stock_state", state, room="stock")
+
 @socketio.on("stock_get")
 def stock_get():
+    # renvoie au client qui demande
     emit("stock_state", get_stock_state())
 
 @socketio.on("stock_add_category")
@@ -570,7 +579,7 @@ def stock_add_category(data):
     finally:
         db.close()
 
-    emit("stock_state", get_stock_state(), room="bar")
+    emit_stock_state_to_all()
 
 @socketio.on("stock_delete_category")
 def stock_delete_category(data):
@@ -588,7 +597,7 @@ def stock_delete_category(data):
     finally:
         db.close()
 
-    emit("stock_state", get_stock_state(), room="bar")
+    emit_stock_state_to_all()
 
 @socketio.on("stock_set_item")
 def stock_set_item(data):
@@ -596,6 +605,7 @@ def stock_set_item(data):
     cat_name = norm(data.get("category"))
     item_name = norm(data.get("name"))
     qty = max(clamp_int(data.get("qty"), 0), 0)
+
     if not cat_name or not item_name:
         return
 
@@ -615,11 +625,12 @@ def stock_set_item(data):
             db.add(item)
         else:
             item.qty = qty
+
         db.commit()
     finally:
         db.close()
 
-    emit("stock_state", get_stock_state(), room="bar")
+    emit_stock_state_to_all()
 
 @socketio.on("stock_adjust_item")
 def stock_adjust_item(data):
@@ -627,6 +638,7 @@ def stock_adjust_item(data):
     cat_name = norm(data.get("category"))
     item_name = norm(data.get("name"))
     delta = clamp_int(data.get("delta"), 0)
+
     if not cat_name or not item_name:
         return
 
@@ -646,17 +658,19 @@ def stock_adjust_item(data):
             db.add(item)
         else:
             item.qty = max(int(item.qty or 0) + delta, 0)
+
         db.commit()
     finally:
         db.close()
 
-    emit("stock_state", get_stock_state(), room="bar")
+    emit_stock_state_to_all()
 
 @socketio.on("stock_delete_item")
 def stock_delete_item(data):
     data = data or {}
     cat_name = norm(data.get("category"))
     item_name = norm(data.get("name"))
+
     if not cat_name or not item_name:
         return
 
@@ -677,32 +691,7 @@ def stock_delete_item(data):
     finally:
         db.close()
 
-    emit("stock_state", get_stock_state(), room="bar")
-
-@socketio.on("stock_end_service_email")
-def stock_end_service_email(data):
-    data = data or {}
-
-    # Destinataire(s) : priorité à ce que le front envoie, sinon MAIL_TO
-    to_raw = norm(data.get("to")) or MAIL_TO
-    to_list = [x.strip() for x in (to_raw or "").split(",") if x.strip()]
-
-    try:
-        state = get_stock_state()
-        body = stock_report_text(state)
-        subject = f"Stock — Fin de service ({datetime.now().strftime('%d/%m/%Y')})"
-
-        send_email(subject, body, to_list)
-
-        emit("stock_end_service_result", {
-            "ok": True,
-            "message": f"Email envoyé à: {', '.join(to_list)}"
-        })
-    except Exception as e:
-        emit("stock_end_service_result", {
-            "ok": False,
-            "message": f"Erreur envoi email: {str(e)}"
-        })
+    emit_stock_state_to_all()
 
 
 # -----------------------
